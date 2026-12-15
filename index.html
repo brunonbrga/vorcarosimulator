@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Banco Meridional Capital</title>
+<meta name="claude:search" content="Jogo de gestão bancária em navegador. O jogador é Fábio Vorstrom, banqueiro fictício que comanda o Banco Meridional Capital. Equilibra lucro, confiança, pressão do regulador, reputação e honra pessoal, e se relaciona com políticos e celebridades fictícios. Visual escuro com avatar, cartões e barras de status.">
+<style>
+:root{--bg:#0b1220;--card:#131d33;--line:#22304f;--txt:#e7ecf5;--mut:#8b9ab8;--gold:#e8b65a;--ok:#4cc38a;--bad:#e5645a;--opt:#1a2745}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));background:radial-gradient(1200px 600px at 10% -10%,#1b2a4e 0%,transparent 60%),var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1020px;margin:0 auto;display:grid;grid-template-columns:320px 1fr;gap:18px}
+@media(max-width:780px){.wrap{grid-template-columns:1fr}#principal{order:-1}}
+.card{background:linear-gradient(180deg,#16213b,#101a30);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+h1{font-size:19px;margin:0;color:var(--gold);letter-spacing:.5px}
+.sub{color:var(--mut);font-size:13px;margin:4px 0 12px}
+.avatar{display:block;margin:0 auto 6px;width:120px;height:150px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+.big{font-size:26px;font-weight:700;margin:4px 0;text-shadow:0 2px 10px rgba(0,0,0,.3)}
+.mut{color:var(--mut);font-size:13px}
+.meter{margin:11px 0}
+.meter label{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:4px}
+.bar{height:8px;background:#0a1020;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#c9913a,#f0cd7a);transition:width .4s ease}
+.bar.good i{background:var(--ok)}
+.bar.warn i{background:var(--bad)}
+.kicker{display:inline-block;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--gold);margin-bottom:8px;padding:4px 10px;border-radius:999px;background:rgba(232,182,90,.12)}
+#painel .kicker{display:table;margin:0 auto 8px}
+.ev{font-size:17px;line-height:1.5;margin:0 0 14px}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;padding:13px 14px;background:var(--opt);border:1px solid var(--line);border-radius:10px;color:var(--txt);font:inherit;font-size:15px;cursor:pointer}
+.opt:hover{border-color:var(--gold);background:#22335c;transform:translateX(3px)}
+.opt{transition:transform .12s,background .15s,border-color .15s}
+.opt:focus-visible,.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn{padding:12px 18px;background:var(--gold);color:#1a1200;border:0;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer;margin-top:10px;box-shadow:0 6px 18px rgba(232,182,90,.25)}
+.res{font-size:16px;margin:0 0 6px;font-weight:600}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.neu{color:var(--gold)}
+.log{font-size:13px;color:var(--mut);margin-top:12px;max-height:200px;overflow:auto;border-top:1px solid var(--line);padding-top:10px}
+.log div{padding:4px 0;border-bottom:1px dashed #1c2844}
+.meter label span:last-child{color:var(--txt);font-weight:600}
+@media(prefers-reduced-motion:no-preference){.card{animation:surgir .4s ease both}@keyframes surgir{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside class="card" id="painel"></aside>
+  <main class="card" id="principal"></main>
+</div>
+<script>
+function avatarHumor(){
+  const triste = S.honra < 30 || S.reputacao < 30;
+  const feliz = S.confianca >= 70 && !triste;
+  const boca = triste ? "M55 73 Q60 68 65 73" : feliz ? "M54 69 Q60 76 66 69" : "M55 70 Q60 73 65 70";
+  const sobrancelha = S.pressao >= 60 ? "M43 52 L54 48 M66 48 L77 52" : "M43 50 Q49 47 54 50 M66 50 Q71 47 77 50";
+  const suor = S.pressao >= 60 ? '<path d="M86 38 Q90 45 86 49 Q82 45 86 38Z" fill="#7fc8ff"/>' : "";
+  const olheiras = S.flags.has("exaustao") ? '<ellipse cx="48" cy="64" rx="5" ry="2.5" fill="rgba(90,60,60,.35)"/><ellipse cx="72" cy="64" rx="5" ry="2.5" fill="rgba(90,60,60,.35)"/>' : "";
+  return `<svg class="avatar" role="img" viewBox="0 0 120 150" aria-label="Fábio Vorstrom">
+  <path d="M8 150 Q12 102 60 98 Q108 102 112 150Z" fill="#1f2a44"/>
+  <path d="M50 98 L60 122 L70 98Z" fill="#ffffff"/>
+  <path d="M57 106 L63 106 L66 132 L60 138 L54 132Z" fill="#e8b65a"/>
+  <ellipse cx="60" cy="58" rx="27" ry="33" fill="#f6dcc6"/>
+  <path d="M30 54 Q30 20 60 18 Q92 20 90 54 Q86 36 60 34 Q38 36 30 54Z" fill="#2a1d14"/>
+  <path d="M32 60 Q33 92 60 94 Q87 92 88 60 Q84 76 60 78 Q36 76 32 60Z" fill="#2a1d14"/>
+  <circle cx="49" cy="58" r="2.2" fill="#1a1a1a"/><circle cx="71" cy="58" r="2.2" fill="#1a1a1a"/>
+  ${olheiras}
+  <path d="${sobrancelha}" stroke="#2a1d14" stroke-width="2" fill="none"/>
+  <path d="${boca}" stroke="#8a4b3a" stroke-width="1.6" fill="none"/>
+  ${suor}
+</svg>`;
+}
+
+const CAMPOS = ["caixa","carteira","captado","confianca","pressao","reputacao","honra","pol","cel"];
+const CICLO = {"-2":"Crise","-1":"Queda","0":"Normal","1":"Alta","2":"Boom"};
+const o = (nome, chance, bom, ruim) => ({nome, chance, bom, ruim: ruim || bom});
+
+const EVENTOS = [
+  {id:"credito_construtoras", texto:"Construtoras pedem R$ 40 mi em crédito, com garantia em terrenos avaliados por um laudo que ninguém conferiu.",
+   opcoes:[
+     o("Aprovar na hora", .5, {caixa:-34,carteira:40,reputacao:2,msg:"Os pagamentos chegaram em dia."},
+       {caixa:-40,carteira:15,confianca:-12,pressao:15,flags:["calote"],msg:"Três construtoras quebraram. Os terrenos valiam menos que o laudo."}),
+     o("Exigir laudo independente", .9, {caixa:-30,carteira:30,reputacao:4,pressao:-3,msg:"O laudo confirmou os valores."},
+       {reputacao:1,msg:"O laudo reprovou metade dos terrenos, e o cliente foi embora."}),
+     o("Recusar o pedido", 1, {reputacao:-2,confianca:1,msg:"Clientes do segmento se afastaram."})]},
+  {id:"concorrente_conta", texto:"Uma fintech lançou conta digital sem tarifa e começa a roubar seus clientes mais jovens.",
+   opcoes:[
+     o("Lançar conta melhor, com campanha pesada", .6, {caixa:-15,confianca:6,reputacao:3,flags:["guerra"],msg:"A campanha virou assunto e você ganhou clientes."},
+       {caixa:-22,confianca:-3,flags:["guerra"],msg:"A campanha custou caro, e a concorrente continuou na frente."}),
+     o("Cortar tarifas aos poucos", .8, {caixa:-6,confianca:3,msg:"Você segurou os clientes sem queimar caixa."},
+       {caixa:-9,confianca:-2,msg:"A margem caiu sem trazer clientes novos."}),
+     o("Focar nos clientes grandes", .5, {caixa:4,confianca:-2,msg:"Os clientes grandes compensaram a perda."},
+       {confianca:-9,reputacao:-3,msg:"Você perdeu o varejo, e a imprensa percebeu."})]},
+  {id:"relatorio_regulador", texto:"O regulador pede um relatório detalhado das suas operações, com prazo de 30 dias.",
+   opcoes:[
+     o("Entregar tudo, com transparência", .9, {caixa:-3,pressao:-6,reputacao:4,honra:2,msg:"A equipe técnica elogiou o relatório."},
+       {caixa:-3,pressao:-2,msg:"Pediram só ajustes menores."}),
+     o("Entregar o mínimo exigido", .65, {pressao:3,msg:"Passou sem grandes questionamentos, por enquanto."},
+       {pressao:12,flags:["desconfiado"],msg:"O regulador percebeu as lacunas e ficou desconfiado."}),
+     o("Contratar consultoria cara", .85, {caixa:-10,pressao:-4,msg:"A consultoria fez um trabalho impecável."},
+       {caixa:-10,pressao:4,msg:"Você pagou caro e o documento ainda tinha furos."})]},
+  {id:"captacao_titulos", texto:"Títulos de alto rendimento estão em alta. Você pode captar muito dinheiro agora.",
+   opcoes:[
+     o("Captar muito, prometendo retorno alto", .5, {caixa:60,captado:60,confianca:3,flags:["agressiva"],msg:"A captação se pagou."},
+       {caixa:60,captado:60,confianca:-12,pressao:10,flags:["agressiva"],msg:"Os juros prometidos ficaram acima do que o banco rende."}),
+     o("Captar um volume moderado", .75, {caixa:25,captado:25,msg:"Captação saudável."},
+       {caixa:25,captado:25,confianca:-3,msg:"O retorno veio abaixo do esperado."}),
+     o("Não captar agora", 1, {reputacao:1,msg:"Você preferiu esperar um cenário melhor."})]},
+  {id:"boato_saude", texto:"Um boato sobre a saúde financeira do banco circula nas redes e nos grupos de investidores.",
+   opcoes:[
+     o("Divulgar balanço auditado", .85, {confianca:4,reputacao:4,honra:2,msg:"O balanço acalmou o mercado."},
+       {confianca:1,reputacao:1,msg:"O balanço saiu limpo, mas o assunto demorou a morrer."}),
+     o("Pagar influenciadores para abafar", .4, {caixa:-6,confianca:1,msg:"O assunto morreu, e ninguém percebeu o pagamento. Por enquanto."},
+       {caixa:-6,confianca:-5,pressao:12,reputacao:-8,honra:-6,flags:["influenciadores"],msg:"O pagamento vazou e virou escândalo."}),
+     o("Esperar passar", .5, {msg:"O boato murchou sozinho."}, {confianca:-10,msg:"O boato ganhou força entre os clientes grandes."})]},
+  {id:"fintech_venda", texto:"Uma fintech de crédito pessoal está à venda, e a compra pode acelerar seu crescimento.",
+   opcoes:[
+     o("Comprar com dinheiro do caixa", .65, {caixa:-35,carteira:25,confianca:5,reputacao:3,msg:"A fintech virou peça importante do grupo."},
+       {caixa:-35,carteira:10,confianca:-5,flags:["fintech_ruim"],msg:"A fintech tinha problemas que não estavam no contrato."}),
+     o("Fazer parceria, sem comprar", .8, {caixa:-4,reputacao:2,msg:"Parceria modesta e pouco arriscada."}, {caixa:-4,msg:"A parceria rendeu pouco."}),
+     o("Deixar passar", 1, {msg:"Você preferiu não se meter."})]},
+  {id:"denuncia_interna", texto:"Um analista de risco manda um e-mail dizendo que a carteira de construtoras está superavaliada.",
+   opcoes:[
+     o("Investigar e corrigir", .8, {carteira:-10,reputacao:3,pressao:-4,honra:3,msg:"A correção saiu a tempo, e o regulador notou."},
+       {carteira:-10,reputacao:1,msg:"A correção saiu tarde demais para alguns clientes."}),
+     o("Abafar e afastar o analista", .6, {pressao:4,honra:-8,flags:["denuncia"],msg:"O caso ficou guardado, mas o analista não esqueceu."},
+       {pressao:15,confianca:-6,honra:-8,flags:["denuncia"],msg:"O analista levou o caso à imprensa."}),
+     o("Ignorar o e-mail", 1, {pressao:8,honra:-4,flags:["denuncia"],msg:"Ninguém respondeu, e isso ficou registrado."})]},
+  {id:"saque_grande", texto:"Um grande investidor pede o saque de R$ 25 mi de uma vez, e outros podem seguir o exemplo.",
+   opcoes:[
+     o("Pagar integralmente", 1, {caixa:-25,captado:-25,confianca:4,msg:"O pagamento integral passou segurança."}),
+     o("Negociar prazo de 30 dias", .6, {confianca:1,msg:"O investidor aceitou esperar."}, {confianca:-12,msg:"Ele saiu contando a história nas redes, e outros foram atrás."}),
+     o("Oferecer taxa melhor para ficar", .7, {caixa:-4,confianca:1,msg:"Ele ficou, pelo custo de uma taxa mais alta."},
+       {caixa:-25,captado:-25,confianca:-4,msg:"Mesmo com a taxa maior, ele sacou tudo."})]},
+  {id:"mercado_bolsa", texto:"A bolsa despenca em uma semana, e as ações em que o banco tem posição perdem valor.",
+   opcoes:[
+     o("Comprar na queda", .6, {caixa:-20,carteira:28,reputacao:2,flags:["comprou_queda"],msg:"A recuperação chegou, e você estava dentro."},
+       {caixa:-20,carteira:10,confianca:-3,flags:["comprou_queda"],msg:"A queda continuou por mais algumas semanas."}),
+     o("Ficar em caixa", 1, {confianca:2,msg:"Você preservou o caixa e a calma."}),
+     o("Vender tudo no pânico", 1, {carteira:-15,confianca:-4,flags:["vendeu_fundo"],msg:"Você saiu antes do fundo, com prejuízo."})]},
+  {id:"convite_deputado", texto:"Um deputado influente pede um 'apoio' do banco para um projeto na sua região.",
+   opcoes:[
+     o("Aceitar de forma discreta", .5, {caixa:-5,pol:8,flags:["favor"],msg:"O favor passou despercebido, por enquanto."},
+       {caixa:-5,pol:4,pressao:20,reputacao:-15,flags:["escandalo_politico"],msg:"A troca de favores apareceu numa reportagem."}),
+     o("Recusar com educação", 1, {honra:3,pol:-5,msg:"Você recusou sem criar atrito."}),
+     o("Propor contrato formal", .7, {pol:4,honra:2,msg:"O contrato registrou tudo, e o deputado recuou."},
+       {pol:2,pressao:6,msg:"O deputado aceitou, mas com cláusulas que você não gostou."})]},
+  {id:"jantar_celebridade", texto:"Uma apresentadora muito seguida convida você para um jantar, com fotógrafos na porta.",
+   opcoes:[
+     o("Aceitar e posar para as fotos", .6, {cel:10,reputacao:3,msg:"As fotos colocaram seu nome em evidência."},
+       {cel:6,honra:-6,flags:["foto"],msg:"As fotos circularam fora de contexto."}),
+     o("Ir sem fotos", .8, {cel:4,honra:1,msg:"Um jantar discreto que rendeu contatos."}),
+     o("Recusar", 1, {cel:-4,msg:"A apresentadora não gostou da recusa."})]},
+  {id:"pedido_caridade", texto:"Uma ONG de alfabetização pede R$ 5 mi de patrocínio. O nome do banco ficaria na fachada.",
+   opcoes:[
+     o("Patrocinar", .9, {caixa:-5,honra:8,reputacao:2,flags:["doacao"],msg:"O patrocínio foi elogiado na imprensa."},
+       {caixa:-5,honra:6,reputacao:1,flags:["doacao"],msg:"Patrocínio feito, mas a ONG cobrou mais depois."}),
+     o("Pedir contrapartidas comerciais", .6, {caixa:-2,honra:-4,reputacao:1,msg:"A contrapartida foi aceita."},
+       {honra:-8,pressao:4,flags:["contrapartida"],msg:"A contrapartida virou assunto."}),
+     o("Não patrocinar", 1, {honra:-2,msg:"A ONG procurou outro patrocinador."})]},
+  {id:"amigo_emprego", texto:"Um amigo de infância pede emprego no banco, sem experiência na área.",
+   opcoes:[
+     o("Contratar", .5, {honra:-3,flags:["nepotismo"],msg:"Ele se adaptou, e ninguém questionou."},
+       {honra:-10,confianca:-4,flags:["nepotismo"],msg:"Ele cometeu um erro grave, e a conta ficou com você."}),
+     o("Recomendar em outra empresa", 1, {honra:4,msg:"Ele agradeceu e encontrou vaga em outro lugar."}),
+     o("Recusar sem explicar", 1, {honra:-3,msg:"O amigo se afastou, e você também."})]},
+  {id:"flagrado_bebendo", texto:"Num evento, um vídeo mostra você embriagado e falando mal de um cliente.",
+   opcoes:[
+     o("Pedir desculpas em público", .8, {honra:6,reputacao:-2,msg:"A desculpa foi bem recebida."},
+       {reputacao:-5,honra:2,msg:"A desculpa pareceu forçada."}),
+     o("Acionar advogados para tirar o vídeo do ar", .5, {caixa:-6,reputacao:-3,msg:"O vídeo saiu do ar, mas o assunto ficou."},
+       {caixa:-6,reputacao:-10,honra:-6,flags:["video"],msg:"O vídeo voltou com outro nome e viralizou."}),
+     o("Ignorar", .5, {msg:"O assunto morreu sozinho."}, {reputacao:-8,honra:-4,flags:["video"],msg:"O vídeo viralizou."})]},
+  {id:"perfil_jornal", texto:"Um jornal quer um perfil pessoal seu, com perguntas sobre família e origem.",
+   opcoes:[
+     o("Entrevista sincera", .7, {reputacao:5,honra:3,msg:"A entrevista humanizou você."}, {reputacao:2,msg:"A entrevista gerou comentários, mas foi bem lida."}),
+     o("Responder de forma evasiva", 1, {reputacao:-4,msg:"O perfil saiu com tom frio."}),
+     o("Contratar assessor de imagem", .8, {caixa:-4,reputacao:3,honra:-2,msg:"O assessor cuidou da imagem, mas a história ficou maquiada."})]},
+  {id:"saude_pausa", texto:"Seu médico recomenda três meses de pausa por exaustão, no meio de uma negociação importante.",
+   opcoes:[
+     o("Tirar férias", 1, {honra:2,confianca:-4,msg:"Você cuidou de si, e o banco ficou com um interino."}),
+     o("Seguir trabalhando", .6, {confianca:2,reputacao:2,msg:"Você tocou o banco, mas sua saúde piorou."},
+       {reputacao:-6,flags:["exaustao"],msg:"Uma decisão apressada custou caro."}),
+     o("Delegar a um vice", .7, {confianca:1,honra:2,msg:"O vice segurou a onda."}, {confianca:-6,msg:"O vice perdeu o controle de uma área."})]},
+  {id:"processo_cliente", texto:"Um cliente de grande porte processa o banco por cobranças que considera abusivas.",
+   opcoes:[
+     o("Acordo rápido", .9, {caixa:-10,honra:1,msg:"O acordo foi fechado sem alarde."}, {caixa:-10,msg:"O acordo saiu caro."}),
+     o("Defender em juízo", .5, {caixa:-6,reputacao:2,msg:"Você ganhou, mas o tom foi duro."}, {caixa:-18,reputacao:-6,msg:"Você perdeu e pagou a multa."}),
+     o("Revisar as cobranças", .85, {caixa:-4,honra:4,reputacao:2,msg:"A revisão corrigiu o problema de origem."}, {caixa:-6,honra:2,msg:"A revisão veio tarde."})]},
+  {id:"oferta_campanha", texto:"Um político pede financiamento para a campanha, por meio de uma empresa parceira.",
+   opcoes:[
+     o("Aceitar pela empresa parceira", .5, {caixa:-6,pol:10,flags:["financiamento"],msg:"A doação passou despercebida, por enquanto."},
+       {caixa:-6,pol:10,pressao:14,flags:["financiamento"],msg:"Uma reportagem questionou a doação."}),
+     o("Recusar", 1, {honra:4,pol:-8,msg:"Você recusou, e o político se afastou."}),
+     o("Doação pública e declarada", .8, {caixa:-6,honra:4,pol:4,msg:"Doação declarada, sem mistério."}, {caixa:-6,pol:2,msg:"A doação declarada gerou algumas perguntas."})]},
+  {id:"calote_construtoras", requer:["calote"], texto:"As construtoras pedem recuperação judicial, e a carteira virou prejuízo. O jornal já sabe disso.",
+   opcoes:[
+     o("Provisionar a perda", 1, {carteira:-20,confianca:3,reputacao:2,honra:3,msg:"O prejuízo foi reconhecido, e o mercado respeitou."}),
+     o("Negociar com os credores", .6, {caixa:-10,carteira:-5,msg:"Acordo razoável, com perda controlada."}, {caixa:-10,pressao:10,msg:"Os credores se uniram, e o acordo saiu pior."}),
+     o("Esconder o problema nas contas", .4, {flags:["maquiado"],msg:"Ninguém percebeu. Ainda."},
+       {confianca:-20,pressao:30,reputacao:-10,honra:-10,flags:["maquiado"],msg:"O problema apareceu no balanço e virou crise."})]},
+  {id:"auditoria", requer:["maquiado"], texto:"Uma auditoria externa começa a olhar as contas com lupa. O relatório deve sair em breve.",
+   opcoes:[
+     o("Confessar e refazer os números", .8, {caixa:-15,pressao:-5,confianca:-10,reputacao:4,honra:6,msg:"A confissão doeu, mas o regulador reconheceu a honestidade."},
+       {caixa:-15,confianca:-12,pressao:5,honra:2,msg:"Você confessou, mas a credibilidade caiu mesmo assim."}),
+     o("Dobrar a aposta", .4, {caixa:30,reputacao:2,flags:["dobrou"],msg:"A recuperação veio, e o balanço voltou a parecer bom."},
+       {caixa:-20,confianca:-15,pressao:20,honra:-8,flags:["dobrou"],msg:"A aposta deu errado, e o buraco ficou maior."}),
+     o("Fechar acordo com o regulador", .7, {caixa:-20,pressao:-15,msg:"Acordo caro, mas o regulador desistiu de punir."},
+       {caixa:-20,pressao:-5,confianca:-6,msg:"O acordo saiu, mas o mercado ficou desconfiado."})]},
+  {id:"analista_entrevista", requer:["denuncia"], texto:"O analista que escreveu o e-mail deu entrevista, e a história chegou a outros veículos.",
+   opcoes:[
+     o("Oferecer acordo de confidencialidade", .7, {caixa:-5,pressao:-3,msg:"O analista aceitou o acordo."}, {caixa:-5,pressao:6,msg:"O acordo não impediu novas reportagens."}),
+     o("Processar por quebra de sigilo", .4, {pressao:2,msg:"O processo intimidou os demais funcionários, por enquanto."},
+       {pressao:10,confianca:-8,reputacao:-15,honra:-8,msg:"A ação virou símbolo de retaliação."}),
+     o("Pedir desculpas publicamente", .8, {confianca:4,reputacao:3,honra:4,pressao:2,msg:"O pedido de desculpas foi recebido com respeito."}, {confianca:1,pressao:3,msg:"Você pediu desculpas, mas o caso já tinha se espalhado."})]},
+  {id:"escandalo_politico", requer:["escandalo_politico"], texto:"A reportagem sobre o favor ao deputado agora tem documentos. O deputado já se afastou da história.",
+   opcoes:[
+     o("Assumir e cortar a relação", .8, {pol:-15,honra:5,reputacao:-3,msg:"Você assumiu o erro e encerrou o assunto."}, {pol:-15,reputacao:-6,msg:"Você assumiu, mas o estrago já estava feito."}),
+     o("Negar tudo", .4, {pressao:-2,honra:-8,msg:"O caso perdeu fôlego, pelo menos por ora."}, {pressao:15,reputacao:-12,honra:-8,msg:"A negativa foi desmentida por documentos."}),
+     o("Culpar o deputado", .5, {pol:-20,honra:-4,msg:"O deputado foi exposto, e você saiu com a versão oficial."}, {pol:-20,pressao:8,honra:-4,msg:"O deputado revidou com informações sobre você."})]},
+  {id:"cobertura_celebridade", requer:["foto"], texto:"As fotos do jantar viraram capa de revista. Sua imagem está em jogo.",
+   opcoes:[
+     o("Comentar com bom humor", .6, {cel:4,reputacao:2,honra:-2,msg:"O comentário caiu bem nas redes."}, {cel:-8,honra:-4,msg:"O humor foi mal interpretado."}),
+     o("Ficar em silêncio", .8, {cel:-3,msg:"O silêncio fez o assunto esfriar."}),
+     o("Usar a exposição para captar clientes", .5, {caixa:20,cel:6,honra:-6,msg:"A exposição trouxe clientes novos."}, {caixa:-5,cel:-6,reputacao:-6,honra:-8,msg:"A tentativa soou oportunista."})]},
+  {id:"nepotismo_exposto", requer:["nepotismo"], texto:"Uma reportagem revela a contratação do seu amigo de infância, e o caso ganhou repercussão.",
+   opcoes:[
+     o("Demitir o amigo e publicar o motivo", .9, {honra:5,confianca:-2,msg:"A demissão mostrou seriedade."}),
+     o("Proteger o amigo", .4, {honra:-8,pressao:12,msg:"A proteção pareceu corporativismo."}),
+     o("Transferir para outra área", .7, {honra:-2,msg:"A transferência encerrou a história."})]},
+  {id:"recuperacao_bolsa", requer:["vendeu_fundo"], texto:"A bolsa se recupera com força, e os ativos que você vendeu no pânico voltam a valer mais.",
+   opcoes:[
+     o("Recomprar, mesmo caro", .7, {caixa:-25,carteira:25,msg:"A recompra foi um bom negócio."}, {caixa:-25,carteira:12,msg:"A recompra saiu cara, e o ganho foi menor."}),
+     o("Deixar como está", 1, {confianca:-2,msg:"Você ficou de fora, e os clientes perceberam."})]},
+  {id:"titulos_vencendo", requer:["agressiva"], texto:"Títulos de alto rendimento vencem, e os investidores querem saber onde está o dinheiro deles.",
+   opcoes:[
+     o("Liquidar com o caixa", 1, {caixa:-40,captado:-40,confianca:3,msg:"Pagou tudo e recuperou a confiança, mas deixou o caixa magro."}),
+     o("Refinanciar com novos títulos", .6, {msg:"O mercado comprou a rolagem, a preço alto."}, {caixa:-5,confianca:-8,pressao:6,msg:"O mercado exigiu prêmio alto."}),
+     o("Vender carteira com desconto", 1, {carteira:-35,caixa:20,reputacao:-3,msg:"A venda com desconto pagou parte da conta."})]},
+  {id:"inspecao", requer:["desconfiado"], texto:"O regulador marca uma inspeção presencial na sede, sem aviso prévio.",
+   opcoes:[
+     o("Colaborar com a equipe", .8, {pressao:-5,msg:"A inspeção terminou com recomendações simples."}, {pressao:-2,msg:"A inspeção encontrou pontos a corrigir."}),
+     o("Atrasar documentos", .5, {pressao:4,msg:"O atraso passou despercebido."}, {pressao:15,confianca:-4,msg:"O atraso virou motivo para multa."}),
+     o("Contratar consultoria de compliance", .85, {caixa:-12,pressao:-8,msg:"A consultoria preparou o banco."}, {caixa:-12,pressao:-3,msg:"A consultoria cobrou caro, mas ajudou."})]},
+  {id:"remorso_publico", requer:["video"], texto:"O vídeo do evento voltou a circular, agora com comentários de ex-colegas sobre seu temperamento.",
+   opcoes:[
+     o("Pedir perdão público de novo", .8, {honra:6,reputacao:3,msg:"O segundo pedido de perdão foi sincero e reconhecido."}),
+     o("Contratar relações públicas", .6, {caixa:-6,reputacao:2,msg:"A equipe de RP controlou a narrativa."}, {caixa:-6,reputacao:-4,msg:"A narrativa soou ensaiada."}),
+     o("Ignorar", .5, {honra:-6,reputacao:-6,msg:"O silêncio foi lido como arrogância."})]},
+  {id:"doacao_retorno", requer:["doacao"], texto:"A ONG patrocinada pede que você visite as escolas, com imprensa presente.",
+   opcoes:[
+     o("Ir de verdade e acompanhar o projeto", .9, {honra:6,reputacao:4,msg:"A visita foi genuína, e a ONG virou aliada."}),
+     o("Ir só para aparecer nas fotos", .5, {honra:-4,reputacao:3,cel:3,msg:"A visita rendeu fotos, e a ONG percebeu."}, {honra:-8,reputacao:-4,msg:"A ONG divulgou que a visita foi só protocolar."}),
+     o("Recusar o convite", 1, {honra:-3,msg:"A ONG seguiu em frente sem você."})]},
+  {id:"vazamento_fintech", requer:["fintech_ruim"], texto:"A fintech comprada sofre um vazamento de dados de clientes, e o problema agora é seu.",
+   opcoes:[
+     o("Notificar clientes e indenizar", 1, {caixa:-18,confianca:3,pressao:-2,honra:4,msg:"A indenização limitou o dano."}),
+     o("Contratar empresa de segurança", .8, {caixa:-8,confianca:1,msg:"A segurança foi reforçada, mas o estrago já tinha começado."}, {caixa:-8,confianca:-4,msg:"O reforço chegou tarde demais."}),
+     o("Esconder o vazamento", .3, {msg:"Ninguém descobriu."}, {pressao:22,reputacao:-15,confianca:-15,honra:-12,msg:"O vazamento apareceu, e a história pegou fogo."})]},
+  {id:"deputado_cobra", requer:["aliado_deputado"], texto:"O deputado que te ajudou agora pede retribuição: que o banco financie uma obra na região dele.",
+   opcoes:[
+     o("Financiar a obra", .6, {caixa:-15,pol:6,honra:-4,msg:"A obra saiu, e o deputado agradeceu em público."},
+       {caixa:-15,pressao:12,flags:["obra_investigada"],msg:"A obra foi investigada por superfaturamento."}),
+     o("Recusar com justificativa", .7, {pol:-10,honra:3,msg:"Você explicou os limites do banco, e o deputado se afastou."}),
+     o("Ignorar o pedido", 1, {pol:-15,pressao:-2,msg:"O deputado sumiu dos seus telefonemas."})]},
+  {id:"obra_investigada", requer:["obra_investigada"], texto:"A obra financiada pelo banco virou alvo de investigação, e os documentos passaram a circular.",
+   opcoes:[
+     o("Cooperar com a investigação", .7, {pressao:-6,honra:3,msg:"A cooperação limitou o estrago."}, {pressao:4,reputacao:-3,msg:"A cooperação revelou mais do que você esperava."}),
+     o("Afastar o deputado do caso", .8, {pol:-18,pressao:-3,msg:"O deputado foi afastado, e o caso perdeu força."}),
+     o("Pagar pelo silêncio", .4, {caixa:-10,pressao:-4,honra:-10,msg:"O silêncio saiu caro, e ninguém sabe disso ainda."},
+       {caixa:-10,pressao:18,flags:["silencio_pago"],msg:"O pagamento vazou e virou prova."})]},
+  {id:"sociedade_apresentadora", requer:["amiga_famosa"], texto:"A apresentadora quer virar sócia de uma campanha de investimentos do banco e pede exclusividade.",
+   opcoes:[
+     o("Aceitar a sociedade", .5, {caixa:20,cel:4,reputacao:2,flags:["sociedade_famosa"],msg:"A campanha bateu meta e a parceria ganhou prestígio."},
+       {caixa:-15,cel:-6,reputacao:-6,flags:["sociedade_famosa"],msg:"A campanha rendeu menos do que o prometido."}),
+     o("Recusar", 1, {cel:-6,honra:2,msg:"Você recusou, e a apresentadora ficou magoada."}),
+     o("Propor sociedade transparente", .7, {caixa:5,cel:2,honra:3,msg:"A sociedade com regras claras agradou aos dois lados."}, {caixa:-3,cel:1,msg:"A sociedade foi formal, mas sem grande retorno."})]},
+  {id:"campanha_falhou", requer:["sociedade_famosa"], texto:"A campanha de investimentos da apresentadora deu errado, e os clientes querem explicação.",
+   opcoes:[
+     o("Ressarcir os clientes", .8, {caixa:-20,confianca:6,honra:4,msg:"O ressarcimento recuperou a confiança."}, {caixa:-20,confianca:2,msg:"O ressarcimento foi bem feito, mas tarde."}),
+     o("Culpar a apresentadora", .4, {cel:-12,honra:-6,reputacao:-4,msg:"A culpa foi repassada, e a imagem dela ficou abalada."}, {cel:-12,reputacao:-10,pressao:6,msg:"A culpa jogada na apresentadora virou escândalo."}),
+     o("Encerrar a campanha", 1, {caixa:-8,confianca:-2,reputacao:-2,msg:"A campanha foi encerrada com perdas."})]},
+  {id:"rompimento_apresentadora", requer:["apresentadora_afastada"], texto:"Uma reportagem diz que a apresentadora rompeu com o banco por causa de uma atitude sua.",
+   opcoes:[
+     o("Procurar uma reconciliação", .6, {cel:8,honra:3,msg:"A conversa reaproximou vocês, e a notícia perdeu força."}),
+     o("Ignorar a reportagem", 1, {reputacao:-4,msg:"O silêncio foi lido como arrogância."}),
+     o("Responder na imprensa", .5, {reputacao:3,cel:-6,honra:-3,msg:"A resposta pública chamou atenção, mas feriu a relação."}, {reputacao:-6,cel:-6,honra:-3,msg:"A resposta foi lida como ataque."})]}
+];
+
+let S, usados, ev, fase, log;
+
+const PERSONAGENS = {
+  renato: {nome:"Deputado Carlos Mendes", tipo:"político"},
+  duda: {nome:"Apresentadora Helena Castro", tipo:"celebridade"},
+  piru: {nome:"Jornalista Rafael Lima", tipo:"imprensa"}
+};
+
+const ACOES_PESSOAIS = [
+  {id:"folga", nome:"Tirar uma folga de uma semana", efeito:{honra:2,confianca:-2}, msg:"Você descansou, e a equipe tocou o banco sem você."},
+  {id:"familia", nome:"Passar o fim de semana com a família", efeito:{honra:3}, msg:"Um fim de semana longe das planilhas fez bem."},
+  {id:"jornalista", nome:"Almoçar com o jornalista Rafael Lima", efeito:{reputacao:3,honra:-2}, msg:"O almoço rendeu uma matéria simpática, com perguntas incômodas."}
+];
+
+const RELACIONAMENTO = {
+  renato: [
+    {nome:"Pedir reunião sobre a regulação", efeito:{pol:6,pressao:-3}, msg:"O deputado prometeu rever um projeto que te incomodava."},
+    {nome:"Cobrar a promessa de apoio", efeito:{pol:-6,honra:-3}, msg:"O deputado ficou irritado, e seus pedidos passaram a demorar."}
+  ],
+  duda: [
+    {nome:"Convidar para um evento do banco", efeito:{cel:7,reputacao:2}, msg:"O evento ganhou repercussão, e ela falou bem do banco."},
+    {nome:"Pedir exposição nas redes dela", efeito:{cel:-4,honra:-4}, msg:"A exposição pareceu propaganda paga, e ela se afastou."}
+  ],
+  piru: [
+    {nome:"Dar uma entrevista exclusiva", efeito:{reputacao:4,honra:-2}, msg:"A entrevista saiu favorável, mas com perguntas sobre seus bastidores."},
+    {nome:"Pedir que ele suavize uma matéria", efeito:{reputacao:-3,honra:-5,pressao:-2}, msg:"A matéria saiu mais suave, e o jornalista passou a desconfiar de você."}
+  ]
+};
+
+function usarAcao(id){
+  const a = ACOES_PESSOAIS.find(x => x.id === id);
+  aplicar(a.efeito);
+  log.unshift({mes:S.mes, texto:a.msg, ok:true});
+  S.acaoMes = true; S.aviso = a.msg;
+  render();
+}
+
+function relacionar(p, i){
+  const r = RELACIONAMENTO[p][i];
+  aplicar(r.efeito);
+  log.unshift({mes:S.mes, texto:`${PERSONAGENS[p].nome}: ${r.msg}`, ok:true});
+  S.acaoMes = true; S.aviso = r.msg;
+  S.encontros[p]++;
+  if (p === "renato") { if (S.pol >= 45) S.flags.add("aliado_deputado"); if (S.pol <= 20) S.flags.add("deputado_hostil"); }
+  if (p === "duda") { if (S.cel >= 45) S.flags.add("amiga_famosa"); if (S.cel <= 20) S.flags.add("apresentadora_afastada"); }
+  render();
+}
+
+function menuAcoes(){
+  if (S.acaoMes) return '<p class="mut">Você já usou sua ação pessoal neste mês.</p>';
+  const acoes = ACOES_PESSOAIS.map(a => `<button class="opt" onclick="usarAcao('${a.id}')">${a.nome}</button>`).join("");
+  const rels = Object.keys(PERSONAGENS).map(p =>
+    RELACIONAMENTO[p].map((r,i) => `<button class="opt" onclick="relacionar('${p}',${i})">${PERSONAGENS[p].nome}: ${r.nome}</button>`).join("")
+  ).join("");
+  return `<div class="kicker" style="margin-top:18px">Ações pessoais</div>${acoes}<div class="kicker" style="margin-top:18px">Relações</div>${rels}`;
+}
+
+function novoJogo(){
+  S = {mes:1, caixa:120, carteira:200, captado:150, confianca:65, pressao:15, reputacao:50,
+       honra:50, pol:20, cel:20, juros:10, ciclo:0, apertados:0, flags:new Set(), acaoMes:false, aviso:null, encontros:{renato:0,duda:0,piru:0}};
+  usados = new Set(); log = []; fase = "decisao";
+  ev = sortear();
+  render();
+}
+
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const patrimonio = () => S.caixa + S.carteira - S.captado;
+const liquidez = () => S.captado > 0 ? S.caixa / S.captado : 9.9;
+const nivel = v => v >= 60 ? "Alta" : v >= 30 ? "Média" : "Baixa";
+
+function limitar(){
+  ["confianca","pressao","reputacao","honra","pol","cel"].forEach(k => S[k] = clamp(S[k],0,100));
+  S.juros = clamp(S.juros,2,25);
+}
+
+function aplicar(e){
+  CAMPOS.forEach(c => { if (c in e) S[c] += e[c]; });
+  (e.flags || []).forEach(f => S.flags.add(f));
+  limitar();
+}
+
+function sortear(){
+  const disp = EVENTOS.filter(e => !usados.has(e.id));
+  const seguidas = disp.filter(e => e.requer && e.requer.every(f => S.flags.has(f)));
+  const base = disp.filter(e => !e.requer);
+  if (seguidas.length && (!base.length || Math.random() < .7)) return seguidas[Math.floor(Math.random()*seguidas.length)];
+  if (base.length) return base[Math.floor(Math.random()*base.length)];
+  return null;
+}
+
+function virarMes(){
+  S.ciclo = clamp(S.ciclo + [-1,0,0,1][Math.floor(Math.random()*4)], -2, 2);
+  S.juros += {"-2":-.6,"-1":-.2,"0":0,"1":.2,"2":.5}[S.ciclo] + (Math.random()*.6 - .3);
+  S.carteira *= 1 + S.ciclo * .01;
+  S.caixa += S.carteira * (S.juros + 2) / 100 / 12 - (S.captado * S.juros / 100 / 12 + .6);
+  if (liquidez() < .12){ S.apertados++; S.confianca -= 3 * S.apertados; } else S.apertados = 0;
+  limitar();
+}
+
+function motivoFim(){
+  if (S.caixa <= 0) return "O caixa zerou. O banco não consegue pagar as contas da semana.";
+  if (patrimonio() < 0) return "O passivo superou os ativos. O banco foi declarado insolvente.";
+  if (S.confianca <= 10 || S.apertados >= 3) return "Corrida bancária. Os clientes sacaram tudo ao mesmo tempo.";
+  if (S.pressao >= 100) return "O regulador decretou intervenção no banco.";
+  return null;
+}
+
+function escolher(i){
+  const op = ev.opcoes[i];
+  const neutro = op.ruim === op.bom;
+  const ok = neutro ? true : Math.random() < op.chance;
+  const r = ok ? op.bom : op.ruim;
+  aplicar(r);
+  log.unshift({mes:S.mes, texto:r.msg || (ok ? "Deu certo." : "Deu errado."), ok, neutro});
+  fase = "resultado";
+  render(ok, r.msg, neutro);
+}
+
+function proximo(){
+  if (ev) usados.add(ev.id);
+  S.acaoMes = false; S.aviso = null;
+  virarMes();
+  const motivo = motivoFim();
+  if (motivo) return telaFinal(motivo);
+  if (S.mes >= 24) return telaFinal(null);
+  S.mes++;
+  ev = sortear();
+  fase = "decisao";
+  render();
+}
+
+function barra(v, inverter){
+  const bom = inverter ? v < 40 : v > 60;
+  const ruim = inverter ? v > 70 : v < 30;
+  return `<div class="bar ${bom?'good':ruim?'warn':''}"><i style="width:${clamp(v,0,100)}%"></i></div>`;
+}
+
+function medidor(nome, valor, texto, inverter){
+  return `<div class="meter"><label><span>${nome}</span><span>${texto ?? valor}</span></label>${barra(valor, inverter)}</div>`;
+}
+
+function renderPainel(){
+  const p = patrimonio();
+  document.getElementById("painel").innerHTML = `
+    ${avatarHumor()}
+    <div class="kicker" style="text-align:center">Mês ${S.mes} de 24</div>
+    <h1 style="text-align:center">Banco Meridional Capital</h1>
+    <div class="sub" style="text-align:center">Fábio Vorstrom, presidente</div>
+    <div class="big" style="color:${p>=0?'var(--ok)':'var(--bad)'};text-align:center">R$ ${p.toFixed(1)} mi</div>
+    <div class="mut" style="text-align:center">Ciclo: ${CICLO[S.ciclo]} · Juros ${S.juros.toFixed(1)}%</div>
+    ${medidor("Liquidez", clamp(liquidez()*100,0,100), Math.round(liquidez()*100)+"%")}
+    ${medidor("Confiança dos clientes", S.confianca)}
+    ${medidor("Pressão do regulador", S.pressao, S.pressao, true)}
+    ${medidor("Reputação", S.reputacao, nivel(S.reputacao))}
+    ${medidor("Honra", S.honra, nivel(S.honra))}
+    ${medidor("Relação com políticos", S.pol, nivel(S.pol))}
+    ${medidor("Relação com celebridades", S.cel, nivel(S.cel))}
+    <div class="log">${log.slice(0,8).map(l => `<div><span class="${l.neutro?'neu':l.ok?'ok':'bad'}">●</span> M${l.mes}: ${l.texto}</div>`).join("") || '<div>Nenhuma decisão ainda.</div>'}</div>`;
+}
+
+function render(ok, msg, neutro){
+  renderPainel();
+  const main = document.getElementById("principal");
+  if (fase === "resultado"){
+    main.innerHTML = `
+      <div class="kicker">Resultado</div>
+      <p class="res ${neutro?'neu':ok?'ok':'bad'}">${neutro?'Resultado.':ok?'Deu certo.':'Deu errado.'}</p>
+      <p class="ev">${msg || ''}</p>
+      <button class="btn" onclick="proximo()">Próximo mês →</button>`;
+    return;
+  }
+  if (!ev){
+    main.innerHTML = `
+      <div class="kicker">Mês calmo</div>
+      <p class="ev">Nada de extraordinário aconteceu neste mês. O banco segue a rotina.</p>
+      ${S.aviso ? `<p class="res ok">${S.aviso}</p>` : ""}
+      ${menuAcoes()}
+      <button class="btn" onclick="proximo()">Próximo mês →</button>`;
+    return;
+  }
+  main.innerHTML = `
+    <div class="kicker">Decisão</div>
+    <p class="ev">${ev.texto}</p>
+    ${S.aviso ? `<p class="res ok">${S.aviso}</p>` : ""}
+    ${ev.opcoes.map((op,i) => `<button class="opt" onclick="escolher(${i})">${op.nome}</button>`).join("")}
+    ${menuAcoes()}`;
+}
+
+function finalDe(){
+  const p = patrimonio(), rep = S.reputacao, hon = S.honra, pr = S.pressao, pol = S.pol, cel = S.cel;
+  const R = rep >= 60 ? "alta" : rep >= 30 ? "media" : "baixa";
+  const H = hon >= 60 ? "alta" : hon >= 30 ? "media" : "baixa";
+  const P = pr >= 60 ? "alta" : "baixa";
+  if (H === "baixa" && P === "alta") return ["Exilado pelo próprio sobrenome", "A honra acabou antes do dinheiro, e o regulador cobrou a conta."];
+  if (R === "alta" && H === "alta") return ["Patriarca do mercado", "Respeitado e íntegro, você virou referência para o setor."];
+  if (R === "alta" && H === "baixa") return ["Poderoso, mas temido", "O sucesso veio, mas sem a confiança de quem trabalha com você."];
+  if (R === "baixa" && H === "alta") return ["Íntegro e esquecido", "Você fez o certo num mercado que não premia isso."];
+  if (pol >= 60 && P === "alta") return ["Refém da política", "Sua influência depende de favores que podem cobrar a conta, e a investigação não terminou."];
+  if (cel >= 60 && R === "baixa") return ["Rosto da capa, banco frágil", "A fama cobriu uma gestão que nunca ficou de pé."];
+  if (S.flags.has("silencio_pago") && H === "media") return ["Silêncio comprado", "Você sobreviveu, mas cada decisão difícil ficou presa a um acordo que ninguém pode contar."];
+  if (R === "media" && H === "media" && P === "baixa" && pol < 60 && cel < 60) return ["Gestão discreta", "Nada espetacular, mas sem escândalos grandes: o banco cresceu devagar e sem chamar atenção."];
+  if (p >= 190 && R === "media") return ["Banqueiro de sucesso", "O banco está sólido, e você sai com patrimônio alto."];
+  if (p >= 120) return ["Sobreviveu sem brilho", "O banco continua de pé, mas sem grandes conquistas."];
+  return ["Sobreviveu por um fio", "O banco atravessou os 24 meses com muito pouca margem."];
+}
+
+function telaFinal(motivo){
+  const p = patrimonio();
+  const [titulo, texto] = motivo ? ["Fim antecipado", motivo] : finalDe();
+  document.getElementById("principal").innerHTML = `
+    <div class="kicker">${motivo ? 'Fim de jogo' : 'Fim dos 24 meses'}</div>
+    <p class="ev"><strong>${titulo}.</strong> ${texto}</p>
+    <p class="ev">Patrimônio: R$ ${p.toFixed(1)} mi · Reputação: ${S.reputacao} · Honra: ${S.honra} · Pressão: ${S.pressao}</p>
+    <button class="btn" onclick="novoJogo()">Jogar de novo</button>`;
+  renderPainel();
+}
+
+novoJogo();
+</script>
+</body>
+</html>
